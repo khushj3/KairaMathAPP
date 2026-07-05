@@ -1,0 +1,22 @@
+{
+  "name": "Kaira Math Adventure",
+  "short_name": "Math App",
+  "description": "A fun interactive math quiz game with arcade mini-games!",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#add8e6",
+  "theme_color": "#2196F3",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3426/3426222.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3426/3426222.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
