@@ -1,0 +1,463 @@
+let score = 0, streak = 0, diamonds = 0, currentAnswer = 0, isWaiting = false;
+let currentMode = 'all', defaultLobbyColor = '#add8e6', isMuted = false;
+let playerName = "Explorer", playerMascotEmoji = "🦖", playerMascotName = "Rex";
+let gameLevel = 1, difficultyStep = 0;
+
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+
+function toggleMute() {
+    isMuted = !isMuted;
+    const muteBtn = document.getElementById('mute-btn');
+    if (muteBtn) muteBtn.innerText = isMuted ? '🔇' : '🔊';
+    if (isMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function playTone(freq1, freq2, type, duration) {
+    if (isMuted) return;
+    try {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq1, audioCtx.currentTime);
+        if (freq2) osc.frequency.exponentialRampToValueAtTime(freq2, audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + duration);
+    } catch (e) { console.log("Audio skipped."); }
+}
+
+const modeSettings = {
+    '+': { title: '➕ Addition', color: '#4CAF50', shadow: '#2E7D32', bg: '#e8f5e9' },
+    '-': { title: '➖ Subtraction', color: '#F44336', shadow: '#C62828', bg: '#ffebee' },
+    'x': { title: '✖️ Multiplication', color: '#FF9800', shadow: '#EF6C00', bg: '#fff3e0' },
+    '/': { title: '➗ Division', color: '#9C27B0', shadow: '#6A1B9A', bg: '#f3e5f5' },
+    'place': { title: '🔢 Place Value', color: '#00BCD4', shadow: '#00838F', bg: '#e0f7fa' },
+    'all': { title: '🎲 Mixed Challenge', color: '#2196F3', shadow: '#1565C0', bg: '#e3f2fd' }
+};
+
+function selectAvatar(emoji, name) {
+    playerMascotEmoji = emoji; playerMascotName = name;
+    document.querySelectorAll('.avatar-card').forEach(c => c.classList.remove('active'));
+    if (window.event && window.event.currentTarget) window.event.currentTarget.classList.add('active');
+    playTone(500, 600, 'sine', 0.05);
+}
+
+function saveProfile() {
+    const nameInput = document.getElementById('player-name-input');
+    if (nameInput && nameInput.value.trim() !== "") playerName = nameInput.value.trim();
+    document.getElementById('menu-mascot-display').innerText = playerMascotEmoji;
+    document.getElementById('menu-welcome-title').innerText = `Hello, ${playerName}! ✨`;
+    document.getElementById('popup-mascot-emoji').innerText = playerMascotEmoji;
+    document.getElementById('profile-board').style.display = 'none';
+    document.getElementById('menu-board').style.display = 'block';
+    triggerMascotSpeak(`Welcome! Let's play math!`);
+}
+
+function triggerMascotSpeak(phrase) {
+    const popup = document.getElementById('dino-popup');
+    const popupText = document.getElementById('dino-text');
+    if (!popup || !popupText) return;
+    
+    popupText.innerText = phrase; popup.classList.add('show');
+    if (!isMuted && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel(); 
+        const utterance = new SpeechSynthesisUtterance(phrase);
+        utterance.rate = 1.05; utterance.pitch = playerMascotEmoji === '👸' ? 1.6 : 1.35; 
+        window.speechSynthesis.speak(utterance);
+    }
+    setTimeout(() => { popup.classList.remove('show'); }, 2500);
+}
+
+function triggerMascotFeedback(isCorrect) {
+    const bubble = document.querySelector('.speech-bubble');
+    let phrase = "";
+    if (isCorrect) {
+        phrase = ["Great job!", "You got it!", "Awesome choice!", "Perfect!", "Smart cookie!"][Math.floor(Math.random() * 5)];
+        if (bubble) bubble.style.borderColor = "#4CAF50"; 
+    } else {
+        phrase = ["Oops, try again!", "Almost!", "You can do it!", "Keep trying!"][Math.floor(Math.random() * 4)];
+        if (bubble) bubble.style.borderColor = "#F44336"; 
+    }
+    triggerMascotSpeak(phrase);
+}
+
+function startGame(mode) {
+    currentMode = mode; const settings = modeSettings[mode];
+    document.getElementById('menu-board').style.display = 'none'; 
+    document.getElementById('game-board').style.display = 'block';
+    document.body.style.backgroundColor = settings.bg; 
+    const banner = document.getElementById('quiz-banner');
+    if (banner) { banner.innerText = settings.title; banner.style.backgroundColor = settings.color; }
+    streak = 0; gameLevel = 1; difficultyStep = 0;
+    updateStatsDisplay(); generateQuestion();
+}
+
+function goMenu() {
+    document.body.style.backgroundColor = defaultLobbyColor;
+    document.getElementById('menu-board').style.display = 'block'; 
+    document.getElementById('game-board').style.display = 'none';
+}
+
+function updateStatsDisplay() {
+    const scoreEl = document.getElementById('score-display');
+    const diamondEl = document.getElementById('diamond-display');
+    const levelEl = document.getElementById('level-display');
+    const streakEl = document.getElementById('streak-display');
+
+    if (scoreEl) scoreEl.innerText = `⭐ ${score}`;
+    if (diamondEl) diamondEl.innerText = `💎 ${diamonds}`;
+    if (levelEl) levelEl.innerText = `🎯 Lvl ${gameLevel}`;
+    
+    if (streakEl) {
+        streakEl.innerHTML = `🔥 ${streak} <span id="combo-multiplier" class="combo-text"></span>`;
+        const comboDisplay = document.getElementById('combo-multiplier');
+        if (streak >= 5 && comboDisplay) {
+            comboDisplay.innerText = `x${Math.min(3, 1 + Math.floor(streak / 5))}!`;
+            comboDisplay.style.display = 'inline-block';
+        }
+    }
+}
+
+function showSurprise() {
+    const surprises = [
+        { emoji: "🦄", text: "You unlocked a magical dancing unicorn! ✨" },
+        { emoji: "🚀", text: "Your rocket ship blasted off to space! 🚀💫" },
+        { emoji: "🐼", text: "A cute panda shares a bamboo snack! 🐼" },
+        { emoji: "🧜‍♀️", text: "A beautiful mermaid waves hello! 🌊🐠" }
+    ];
+    const surprise = surprises[Math.floor(Math.random() * surprises.length)];
+    
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: '🎁 10 IN A ROW! 🎁',
+            html: `<div style="font-size: 80px; margin: 20px 0;">${surprise.emoji}</div><p style="font-family: Nunito; font-weight:bold; font-size: 18px;">${surprise.text}</p>`,
+            confirmButtonText: 'Keep Playing! 🌟',
+            confirmButtonColor: '#ff4081'
+        }).then(() => { generateQuestion(); });
+        
+        if (typeof confetti !== 'undefined') confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
+    } else {
+        triggerMascotSpeak("10 in a row! You are a genius!");
+        generateQuestion();
+    }
+}
+
+// --- MINI GAMES ENGINE ---
+let minigameTimer, activeLoopInterval, mgScore = 0, mgTime = 20, currentMiniGameType = '';
+let playedGamesHistory = []; 
+let isMinigameActive = false;
+let spellingHistory = [];
+let activeSelectedTopping = '🍓'; // Cake decoration default state
+
+function startMiniGame() {
+    isMinigameActive = true;
+    const qDisplay = document.getElementById('question-display');
+    if (qDisplay) qDisplay.innerHTML = "..."; 
+    
+    const overlay = document.getElementById('minigame-overlay');
+    if (overlay) overlay.style.display = 'flex';
+    
+    mgScore = 0; mgTime = 20;
+    document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`;
+    document.getElementById('minigame-time').innerText = `⏳ ${mgTime}s`;
+
+    const allGames = ['balloon', 'scratch', 'cake', 'differences', 'snake', 'spelling', 'riddle'];
+    const availableGames = allGames.filter(g => !playedGamesHistory.includes(g));
+    
+    currentMiniGameType = availableGames[Math.floor(Math.random() * availableGames.length)];
+    playedGamesHistory.push(currentMiniGameType);
+    if (playedGamesHistory.length > 5) { playedGamesHistory.shift(); }
+    
+    setupSelectedMiniGame();
+
+    minigameTimer = setInterval(() => {
+        mgTime--; 
+        const timeEl = document.getElementById('minigame-time');
+        if (timeEl) timeEl.innerText = `⏳ ${mgTime}s`;
+        if (mgTime <= 0) endMiniGame();
+    }, 1000);
+}
+
+function setupSelectedMiniGame() {
+    const area = document.getElementById('minigame-area'); 
+    if (!area) return;
+    area.innerHTML = ''; area.ontouchmove = area.onmousemove = null;
+    
+    if (currentMiniGameType === 'balloon') {
+        document.getElementById('minigame-title').innerText = "🎈 BALLOON POP! 🎈";
+        groceryTargetFood = ['🎈', '🎁', '⭐', '💖'][Math.floor(Math.random() * 4)];
+        document.getElementById('minigame-instruction').innerText = `Pop ONLY the: ${groceryTargetFood}`;
+        activeLoopInterval = setInterval(spawnSlowBalloon, 900);
+        
+    } else if (currentMiniGameType === 'spelling') {
+        document.getElementById('minigame-title').innerText = "🐝 RAPID SPELLING BEE! 🐝";
+        document.getElementById('minigame-instruction').innerText = "Spell as many words as you can!";
+        triggerMascotSpeak("Spell the word to win a Diamond!");
+        generateSpellingBee(); 
+
+    } else if (currentMiniGameType === 'scratch') {
+        document.getElementById('minigame-title').innerText = "🎨 MAGIC SCRATCH-OFF! 🎨";
+        document.getElementById('minigame-instruction').innerText = "Rub your finger to reveal the hidden picture!";
+        const container = document.createElement('div'); container.className = 'scratch-container';
+        container.innerText = ['🦁', '🦄', '🏰', '🌈', '🍦', '🐳'][Math.floor(Math.random() * 6)];
+        const grid = document.createElement('div'); grid.className = 'scratch-grid';
+        for(let i=0; i<48; i++) {
+            const block = document.createElement('div'); block.className = 'scratch-block';
+            let scratched = false;
+            block.ontouchmove = block.onmousemove = function(e) {
+                e.preventDefault(); if (!scratched) { scratched = true; block.style.opacity = '0'; mgScore+=5; score+=1; document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay(); }
+            }; grid.appendChild(block);
+        }
+        container.appendChild(grid); area.appendChild(container);
+        
+    } else if (currentMiniGameType === 'cake') {
+        // PRO MODE PROMPT: PROPER PROPORTIONS FOR THE CAKE BAKE ROOM
+        document.getElementById('minigame-title').innerText = "🎂 DECORATE THE CAKE! 🎂";
+        document.getElementById('minigame-instruction').innerText = "Pick a topping, then tap anywhere on the huge cake!";
+        triggerMascotSpeak("Let's decorate a giant cake!");
+
+        const wrapper = document.createElement('div'); wrapper.className = 'cake-station';
+        
+        // Massive core canvas frame
+        const cake = document.createElement('div'); cake.className = 'cake-display'; cake.innerText = '🎂';
+        wrapper.appendChild(cake);
+
+        const toppings = ['🍓', '🍫', '🍒', '🕯️', '🍪'];
+        const bar = document.createElement('div'); bar.className = 'topping-bar';
+        activeSelectedTopping = '🍓'; // Reset active state default
+
+        toppings.forEach((top, idx) => {
+            const btn = document.createElement('div'); 
+            btn.className = 'topping-selector' + (idx === 0 ? ' selected' : ''); 
+            btn.innerText = top;
+            
+            btn.onclick = btn.ontouchstart = function(e) {
+                e.preventDefault();
+                document.querySelectorAll('.topping-selector').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                activeSelectedTopping = top;
+                playTone(600, 750, 'sine', 0.05);
+            };
+            bar.appendChild(btn);
+        });
+        wrapper.appendChild(bar); 
+        area.appendChild(wrapper);
+
+        // Core Touch Listener: Places precise tiny details exactly on her touch coordinate
+        cake.onclick = cake.ontouchstart = function(e) {
+            e.preventDefault();
+            mgScore += 20; score += 1;
+            document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay();
+            playTone(900, 1200, 'sine', 0.06);
+
+            // Get target dimensions of click point relative to cake border bounding boxes
+            const rect = cake.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const localX = clientX - rect.left;
+            const localY = clientY - rect.top;
+
+            const toppingElement = document.createElement('span');
+            toppingElement.className = 'cake-placed-topping';
+            toppingElement.innerText = activeSelectedTopping;
+            toppingElement.style.left = `${localX}px`;
+            toppingElement.style.top = `${localY}px`;
+            
+            cake.appendChild(toppingElement);
+        };
+
+    } else if (currentMiniGameType === 'differences') {
+        document.getElementById('minigame-title').innerText = "🔍 SPOT THE DIFFERENCE! 🔍";
+        document.getElementById('minigame-instruction').innerText = "Find the emoji that doesn't belong!";
+        generateSplitDifferencePuzzle();
+        
+    } else if (currentMiniGameType === 'snake') {
+        document.getElementById('minigame-title').innerText = "🐍 SNAKE RUN! 🐍";
+        document.getElementById('minigame-instruction').innerText = "Swipe anywhere or use buttons to guide your buddy!";
+        initSnakeGame(area);
+
+    } else if (currentMiniGameType === 'riddle') {
+        document.getElementById('minigame-title').innerText = "🤔 FUNNY RIDDLES! 🤔";
+        document.getElementById('minigame-instruction').innerText = "Solve the riddles to win diamonds!";
+        generateRiddle(); 
+    }
+}
+
+function generateSpellingBee() {
+    if (!isMinigameActive) return;
+    const area = document.getElementById('minigame-area'); area.innerHTML = '';
+    const dictionary = [{ word: "apple", emoji: "🍎" }, { word: "dog", emoji: "🐶" }, { word: "cat", emoji: "🐱" }, { word: "sun", emoji: "☀️" }, { word: "star", emoji: "⭐" }, { word: "tree", emoji: "🌳" }, { word: "fish", emoji: "🐟" }, { word: "book", emoji: "📘" }, { word: "cake", emoji: "🎂" }, { word: "frog", emoji: "🐸" }, { word: "ball", emoji: "⚽" }, { word: "milk", emoji: "🥛" }];
+    let filteredPool = dictionary.filter(item => !spellingHistory.includes(item.word));
+    if (filteredPool.length === 0) { spellingHistory = []; filteredPool = dictionary; }
+    const target = filteredPool[Math.floor(Math.random() * filteredPool.length)];
+    spellingHistory.push(target.word);
+    
+    const container = document.createElement('div'); container.style.display = 'flex'; container.style.flexDirection = 'column'; container.style.alignItems = 'center'; container.style.gap = '10px';
+    const emojiDisp = document.createElement('div'); emojiDisp.style.fontSize = '120px'; emojiDisp.innerText = target.emoji; container.appendChild(emojiDisp);
+    const inputField = document.createElement('input'); inputField.type = 'text'; inputField.placeholder = 'Type here...'; inputField.className = 'spelling-input'; container.appendChild(inputField);
+    const checkBtn = document.createElement('button'); checkBtn.innerText = 'Check ✔️'; checkBtn.className = 'option-btn'; checkBtn.style.width = '80%'; checkBtn.style.marginTop = '10px';
+    checkBtn.onclick = function() {
+        if (inputField.value.trim().toLowerCase() === target.word) {
+            diamonds += 1; mgScore += 50; score += 5; updateStatsDisplay(); playTone(900, 1300, 'sine', 0.2);
+            if (typeof confetti !== 'undefined') confetti({ particleCount: 50, spread: 40, origin: { y: 0.6 } });
+            inputField.disabled = true; checkBtn.disabled = true; checkBtn.style.backgroundColor = '#4CAF50';
+            setTimeout(generateSpellingBee, 1000); 
+        } else { playTone(200, 150, 'sawtooth', 0.3); inputField.value = ''; }
+    }; container.appendChild(checkBtn); area.appendChild(container);
+}
+
+function generateRiddle() {
+    if (!isMinigameActive) return;
+    const area = document.getElementById('minigame-area'); area.innerHTML = '';
+    const riddles = [
+        { q: "What has to be broken before you can use it?", a: "An egg 🥚", bad: ["A window 🪟", "A glass 🥛"] },
+        { q: "I’m tall when young, short when old. What am I?", a: "A candle 🕯️", bad: ["A tree 🌳", "A person 🧍"] },
+        { q: "What has hands but cannot clap?", a: "A clock 🕰️", bad: ["A robot 🤖", "A doll 🎎"] },
+        { q: "What has a head and a tail but no body?", a: "A coin 🪙", bad: ["A snake 🐍", "A worm 🪱"] },
+        { q: "What is full of holes but still holds water?", a: "A sponge 🧽", bad: ["A bucket 🪣", "A bowl 🥣"] },
+        { q: "What goes up but never comes down?", a: "Your age 🎂", bad: ["A balloon 🎈", "An airplane ✈️"] }
+    ];
+    const riddle = riddles[Math.floor(Math.random() * riddles.length)];
+    const container = document.createElement('div'); container.style.display = 'flex'; container.style.flexDirection = 'column'; container.style.alignItems = 'center'; container.style.gap = '15px';
+    const qText = document.createElement('div'); qText.style.fontSize = '24px'; qText.style.fontWeight = '900'; qText.style.color = '#2c3e50'; qText.style.textAlign = 'center'; qText.innerText = riddle.q; container.appendChild(qText);
+    const options = [riddle.a, ...riddle.bad].sort(() => Math.random() - 0.5);
+    options.forEach(opt => {
+        const btn = document.createElement('button'); btn.className = 'option-btn'; btn.style.fontSize = '20px'; btn.innerText = opt; btn.style.width = '90%'; btn.style.maxWidth = '300px';
+        btn.onclick = function() {
+            if(opt === riddle.a) {
+                mgScore += 50; diamonds += 1; score += 5; updateStatsDisplay(); playTone(900, 1300, 'sine', 0.12);
+                if (typeof confetti !== 'undefined') confetti({ particleCount: 50, spread: 40 });
+                btn.style.backgroundColor = '#4CAF50'; setTimeout(generateRiddle, 1000); 
+            } else { playTone(200, 150, 'sawtooth', 0.3); btn.style.opacity = '0.5'; btn.disabled = true; }
+        }; container.appendChild(btn);
+    }); area.appendChild(container);
+}
+
+function generateSplitDifferencePuzzle() {
+    if (!isMinigameActive) return;
+    const area = document.getElementById('minigame-area'); if(!area) return; area.innerHTML = '';
+    const container = document.createElement('div'); container.className = 'diff-container';
+    const currentSet = [{ normal: '🐶', odd: '🦊' }, { normal: '🍎', odd: '🍅' }, { normal: '🚗', odd: '🚕' }, { normal: '🌲', odd: '🌳' }, { normal: '⚽', odd: '🏀' }, { normal: '🍦', odd: '🧁' }][Math.floor(Math.random() * 6)];
+    const hiddenIndex = Math.floor(Math.random() * 9); 
+    const leftPanel = document.createElement('div'); leftPanel.className = 'diff-panel';
+    for(let i=0; i<9; i++) { const cell = document.createElement('div'); cell.className = 'diff-item'; cell.innerText = currentSet.normal; leftPanel.appendChild(cell); }
+    const rightPanel = document.createElement('div'); rightPanel.className = 'diff-panel';
+    for(let i=0; i<9; i++) {
+        const cell = document.createElement('div'); cell.className = 'diff-item';
+        if (i === hiddenIndex) {
+            cell.innerText = currentSet.odd;
+            cell.onclick = cell.ontouchstart = function(e) {
+                e.preventDefault(); mgScore += 50; score += 5; document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay();
+                playTone(900, 1300, 'sine', 0.12); if (typeof confetti !== 'undefined') confetti({ particleCount: 50, spread: 40 }); cell.innerText = '🎉'; setTimeout(generateSplitDifferencePuzzle, 600); 
+            };
+        } else {
+            cell.innerText = currentSet.normal;
+            cell.onclick = cell.ontouchstart = function(e) { e.preventDefault(); playTone(200, 150, 'sawtooth', 0.2); cell.style.transform = 'scale(0.8)'; setTimeout(() => cell.style.transform = 'scale(1)', 200); };
+        } rightPanel.appendChild(cell);
+    } container.appendChild(leftPanel); container.appendChild(rightPanel); area.appendChild(container);
+}
+
+function spawnSlowBalloon() {
+    if (!isMinigameActive) return;
+    const area = document.getElementById('minigame-area'); if(!area) return;
+    const balloon = document.createElement('div'); const assignedItem = ['🎈', '🎁', '⭐', '💖'][Math.floor(Math.random() * 4)];
+    balloon.innerText = assignedItem; balloon.className = 'falling-space-item'; balloon.style.left = (Math.random() * 80 + 10) + 'vw'; balloon.style.bottom = '-80px';
+    const driftSpeed = Math.random() * 2 + 4; balloon.style.transition = `bottom ${driftSpeed}s ease-out`; area.appendChild(balloon); setTimeout(() => { balloon.style.bottom = '110vh'; }, 50);
+    balloon.onmousedown = balloon.ontouchstart = function(e) {
+        e.preventDefault();
+        if (assignedItem === groceryTargetFood) {
+            mgScore += 35; score += 4; playTone(700, 1000, 'sine', 0.1); balloon.innerText = '💥';
+            if(Math.random() * 0.4) { groceryTargetFood = ['🎈', '🎁', '⭐', '💖'][Math.floor(Math.random() * 4)]; document.getElementById('minigame-instruction').innerText = `Pop ONLY the: ${groceryTargetFood}`; }
+        } else { mgScore = Math.max(0, mgScore - 15); playTone(200, 150, 'sawtooth', 0.15); balloon.innerText = '❌'; }
+        document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay(); setTimeout(() => { if(balloon.parentNode) balloon.remove(); }, 200);
+    }; setTimeout(() => { if (balloon.parentNode) balloon.remove(); }, driftSpeed * 1000);
+}
+
+let snakeDir = {x: 1, y: 0}; let snakeTrail = []; let snakeApple = {x: 7, y: 5};
+function initSnakeGame(area) {
+    const wrapper = document.createElement('div'); wrapper.className = 'snake-wrapper';
+    const grid = document.createElement('div'); grid.className = 'snake-game-area'; wrapper.appendChild(grid);
+    const controls = document.createElement('div'); controls.className = 'snake-controls';
+    controls.innerHTML = `
+        <button class="snake-btn snake-up" onclick="if(snakeDir.y===0) snakeDir={x:0, y:-1}">⬆️</button>
+        <button class="snake-btn snake-left" onclick="if(snakeDir.x===0) snakeDir={x:-1, y:0}">⬅️</button>
+        <button class="snake-btn snake-down" onclick="if(snakeDir.y===0) snakeDir={x:0, y:1}">⬇️</button>
+        <button class="snake-btn snake-right" onclick="if(snakeDir.x===0) snakeDir={x:1, y:0}">➡️</button>
+    `;
+    wrapper.appendChild(controls); area.appendChild(wrapper);
+
+    let startX = 0, startY = 0;
+    area.ontouchstart = function(e) { startX = e.touches[0].clientX; startY = e.touches[0].clientY; };
+    area.ontouchend = function(e) {
+        let diffX = e.changedTouches[0].clientX - startX; let diffY = e.changedTouches[0].clientY - startY;
+        if (Math.abs(diffX) > Math.abs(diffY)) { if (diffX > 30 && snakeDir.x === 0) snakeDir = {x: 1, y: 0}; else if (diffX < -30 && snakeDir.x === 0) snakeDir = {x: -1, y: 0}; } 
+        else { if (diffY > 30 && snakeDir.y === 0) snakeDir = {x: 0, y: 1}; else if (diffY < -30 && snakeDir.y === 0) snakeDir = {x: 0, y: -1}; }
+    };
+    document.onkeydown = function(e) {
+        if(e.key === 'ArrowUp' && snakeDir.y === 0) snakeDir = {x:0, y:-1}; if(e.key === 'ArrowDown' && snakeDir.y === 0) snakeDir = {x:0, y:1}; if(e.key === 'ArrowLeft' && snakeDir.x === 0) snakeDir = {x:-1, y:0}; if(e.key === 'ArrowRight' && snakeDir.x === 0) snakeDir = {x:1, y:0};
+    };
+    snakeTrail = [{x: 2, y: 5}, {x: 3, y: 5}, {x: 4, y: 5}]; snakeDir = {x: 1, y: 0}; snakeApple = { x: Math.floor(Math.random() * 10), y: Math.floor(Math.random() * 10) };
+    activeLoopInterval = setInterval(() => { updateSnake(grid); }, 300); 
+}
+
+function updateSnake(grid) {
+    let head = snakeTrail[snakeTrail.length - 1]; let newHead = { x: head.x + snakeDir.x, y: head.y + snakeDir.y };
+    if (newHead.x < 0) newHead.x = 9; if (newHead.x > 9) newHead.x = 0; if (newHead.y < 0) newHead.y = 9; if (newHead.y > 9) newHead.y = 0;
+    snakeTrail.push(newHead);
+    if (newHead.x === snakeApple.x && newHead.y === snakeApple.y) {
+        mgScore += 20; score += 2; document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay(); playTone(600, 900, 'sine', 0.1);
+        snakeApple = { x: Math.floor(Math.random() * 10), y: Math.floor(Math.random() * 10) };
+    } else { snakeTrail.shift(); }
+    grid.innerHTML = '';
+    const appleDiv = document.createElement('div'); appleDiv.className = 'snake-cell'; appleDiv.innerText = '🍎'; appleDiv.style.gridColumnStart = snakeApple.x + 1; appleDiv.style.gridRowStart = snakeApple.y + 1; grid.appendChild(appleDiv);
+    for (let i = 0; i < snakeTrail.length; i++) {
+        const segment = document.createElement('div'); segment.className = 'snake-cell'; segment.innerText = (i === snakeTrail.length - 1) ? playerMascotEmoji : '🟢'; segment.style.gridColumnStart = snakeTrail[i].x + 1; segment.style.gridRowStart = snakeTrail[i].y + 1; grid.appendChild(segment);
+    }
+}
+
+function endMiniGame() {
+    isMinigameActive = false; clearInterval(minigameTimer); clearInterval(activeLoopInterval); document.onkeydown = null; 
+    const area = document.getElementById('minigame-area'); if (area) { area.innerHTML = ''; area.ontouchmove = area.onmousemove = area.ontouchstart = area.ontouchend = null; }
+    const overlay = document.getElementById('minigame-overlay'); if (overlay) overlay.style.display = 'none';
+    triggerMascotSpeak(`You scored ${mgScore} points!`); setTimeout(generateQuestion, 2000);
+}
+
+function shakeBoard() { const board = document.getElementById('game-board'); if (!board) return; board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake'); }
+
+function generateQuestion() {
+    isWaiting = false; let op = currentMode === 'all' ? ['+', '-', 'x', '/', 'place'][Math.floor(Math.random() * 5)] : currentMode;
+    let options = []; const activeSetting = modeSettings[op === 'place' ? 'place' : op]; const buttonColor = activeSetting.color; const buttonShadow = activeSetting.shadow;
+    let baseMin = 1; let baseMax = 5 + (gameLevel * 5) + difficultyStep; 
+    if (op === 'place') {
+        let num = 0; let places = ['Ones', 'Tens'];
+        if (gameLevel === 1) { num = Math.floor(Math.random() * 90) + 10; places = ['Tens', 'Ones']; } else if (gameLevel === 2) { num = Math.floor(Math.random() * 900) + 100; places = ['Hundreds', 'Tens', 'Ones']; } else { num = Math.floor(Math.random() * 9000) + 1000; places = ['Thousands', 'Hundreds', 'Tens', 'Ones']; }
+        const numStr = num.toString(); const targetPlace = places[Math.floor(Math.random() * places.length)];
+        if (targetPlace === 'Thousands') currentAnswer = parseInt(numStr[0]); else if (targetPlace === 'Hundreds') currentAnswer = numStr.length === 4 ? parseInt(numStr[1]) : parseInt(numStr[0]); else if (targetPlace === 'Tens') currentAnswer = numStr.length === 4 ? parseInt(numStr[2]) : (numStr.length === 3 ? parseInt(numStr[1]) : parseInt(numStr[0])); else if (targetPlace === 'Ones') currentAnswer = parseInt(numStr[numStr.length - 1]);
+        const qDisplay = document.getElementById('question-display'); if (qDisplay) qDisplay.innerHTML = `<span style="font-size: 22px; color: #ff4081; font-weight:900;">Find the ${targetPlace} digit in:</span><br><span style="font-size: 58px; letter-spacing: 2px;">${num}</span>`;
+        options = [currentAnswer]; while(options.length < 4) { let fakeAns = Math.floor(Math.random() * 10); if (!options.includes(fakeAns)) options.push(fakeAns); }
+    } else {
+        let a, b;
+        if (op === '+') { a = Math.floor(Math.random() * baseMax) + baseMin; b = Math.floor(Math.random() * baseMax) + baseMin; currentAnswer = a + b; } else if (op === '-') { a = Math.floor(Math.random() * (baseMax * 1.5)) + 5; b = Math.floor(Math.random() * baseMax) + baseMin; if (a < b) { let temp = a; a = b; b = temp; } currentAnswer = a - b; } else if (op === 'x') { let multMax = Math.min(12, 3 + gameLevel + Math.floor(difficultyStep / 3)); a = Math.floor(Math.random() * multMax) + 1; b = Math.floor(Math.random() * multMax) + 1; currentAnswer = a * b; } else if (op === '/') { let divMax = Math.min(10, 2 + gameLevel + Math.floor(difficultyStep / 4)); b = Math.floor(Math.random() * divMax) + 1; currentAnswer = Math.floor(Math.random() * divMax) + 1; a = b * currentAnswer; }
+        const qDisplay = document.getElementById('question-display'); if (qDisplay) qDisplay.innerHTML = `<span style="font-size: 60px;">${a} ${op} ${b}</span>`;
+        options = [currentAnswer]; while(options.length < 4) { let variance = Math.max(5, Math.floor(currentAnswer * 0.4)); let fakeAns = currentAnswer + (Math.floor(Math.random() * (variance * 2)) - variance); if (fakeAns !== currentAnswer && fakeAns >= 0 && !options.includes(fakeAns)) options.push(fakeAns); }
+    }
+    options.sort(() => Math.random() - 0.5); const gameBtns = document.querySelectorAll('#options-container .option-btn');
+    for(let i = 0; i < 4; i++) { if (gameBtns[i]) { gameBtns[i].innerText = options[i]; gameBtns[i].style.backgroundColor = buttonColor; gameBtns[i].style.boxShadow = `0 6px ${buttonShadow}`; } }
+}
+
+function checkAnswer(selectedAns) {
+    if (isWaiting) return; 
+    try {
+        const userAns = parseInt(selectedAns); if (isNaN(userAns)) return; isWaiting = true; 
+        if (userAns === currentAnswer) {
+            streak += 1; difficultyStep += 2; score += (10 * (streak >= 5 ? Math.min(3, 1 + Math.floor(streak / 5)) : 1));
+            if (streak > 0 && streak % 3 === 0) { gameLevel++; triggerMascotSpeak(`Level up! Lvl ${gameLevel}! 🎉`); } else { triggerMascotFeedback(true); }
+            updateStatsDisplay(); if (typeof confetti !== 'undefined') confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } }); 
+            if (streak > 0 && streak % 10 === 0) { setTimeout(showSurprise, 1500); } else if (streak > 0 && streak % 3 === 0) { setTimeout(startMiniGame, 1800); } else { setTimeout(generateQuestion, 1800); }
+        } else {
+            streak = 0; difficultyStep = Math.max(0, difficultyStep - 3); if (gameLevel > 1) { gameLevel--; triggerMascotSpeak("Let's try a nicer one."); } else { triggerMascotFeedback(false); }
+            updateStatsDisplay(); shakeBoard(); setTimeout(() => { isWaiting = false; generateQuestion(); }, 1800);
+        }
+    } catch (e) { console.error("Game engine error: ", e); isWaiting = false; }
+}
