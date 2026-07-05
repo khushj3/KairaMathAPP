@@ -14,7 +14,7 @@ body { font-family: 'Nunito', sans-serif; background-color: #add8e6; display: fl
 .avatar-name { font-size: 18px; font-weight: 900; color: #475569; pointer-events: none; }
 
 .menu-header { margin-bottom: 25px; }
-.menu-mascot { font-size: 65px; margin-bottom: 5px; animation: bounce 2s infinite alternate; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); }
+.menu-mascot { font-size: 65px; margin-bottom: 5px; animation: bounce 2s infinite alternate; }
 .title { font-size: 34px; font-weight: 900; color: #ff4081; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
 .menu-header p { font-size: 17px; color: #666; font-weight: 700; margin: 0; }
 .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
@@ -35,7 +35,7 @@ body { font-family: 'Nunito', sans-serif; background-color: #add8e6; display: fl
 .combo-text { position: absolute; right: -15px; top: -15px; background: #ffea00; color: #d50000; font-size: 14px; font-weight: 900; padding: 3px 8px; border-radius: 10px; transform: rotate(10deg); box-shadow: 0 2px 5px rgba(0,0,0,0.2); display: none; }
 .question { font-size: 50px; font-weight: 900; margin-bottom: 25px; color: #2c3e50; line-height: 1.2; min-height: 110px; display: flex; align-items: center; justify-content: center; flex-direction: column; }
 .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; margin-bottom: 10px; }
-.option-btn { font-family: 'Nunito', sans-serif; font-size: 30px; font-weight: 900; padding: 20px 10px; color: white; border: none; border-radius: 18px; cursor: pointer; transition: all 0.1s; background-color: #2196F3; box-shadow: 0 6px #1565C0; }
+.option-btn { font-family: 'Nunito', sans-serif; font-size: 30px; font-weight: 900; padding: 20px 10px; color: white; border: none; border-radius: 18px; cursor: pointer; transition: all 0.1s; background-color: #2196F3; box-shadow: 0 6px #1565C0; width: 100%; height: 100%; margin: 0; box-sizing: border-box; }
 .option-btn:active { transform: translateY(6px); box-shadow: 0 0px transparent !important; }
 .back-btn { font-family: 'Nunito', sans-serif; font-size: 18px; font-weight: 900; padding: 14px; background-color: #9e9e9e; color: white; border: none; border-radius: 12px; cursor: pointer; box-shadow: 0 5px #616161; width: 100%; margin-top: 15px; text-transform: uppercase; }
 .back-btn:active { box-shadow: 0 0px transparent; transform: translateY(5px); }
@@ -43,36 +43,33 @@ body { font-family: 'Nunito', sans-serif; background-color: #add8e6; display: fl
 .shake { animation: shake-animation 0.4s both; }
 @keyframes shake-animation { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-8px, 0, 0); } 40%, 60% { transform: translate3d(8px, 0, 0); } }
 
-/* Mini Game Overlays */
+/* Mini Game Base Framework Layouts */
 #minigame-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%); z-index: 200; flex-direction: column; touch-action: none; }
 .minigame-header { padding: 15px; text-align: center; background: rgba(255,255,255,0.9); box-shadow: 0 4px 15px rgba(0,0,0,0.1); z-index: 210; }
 .minigame-header h2 { margin: 0 0 5px 0; color: #ff4081; font-size: 28px; font-weight: 900; }
 .minigame-stats { display: flex; justify-content: space-around; font-size: 24px; font-weight: 900; color: #2c3e50; }
 #minigame-area { flex-grow: 1; position: relative; overflow: hidden; width: 100vw; display: flex; align-items: center; justify-content: center; }
 
-/* Minigame Modules */
-.falling-space-item { position: absolute; font-size: 65px; z-index: 230; cursor: pointer; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15)); user-select: none; }
+/* Mini-Game Viewports */
+.falling-space-item { position: absolute; font-size: 65px; z-index: 230; cursor: pointer; user-select: none; }
 .scratch-container { position: relative; width: 85vw; height: 50vh; max-width: 380px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; background: white; display: flex; align-items: center; justify-content: center; font-size: 150px; }
 .scratch-grid { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(8, 1fr); z-index: 2; }
 .scratch-block { background-color: #cbd5e1; border: 1px solid #94a3b8; transition: opacity 0.15s ease-out; }
 
-/* PRO MODE: HUGE CAKE DECORATOR SYSTEM */
 .cake-station { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 95%; width: 100vw; max-width: 500px; padding: 10px 0; box-sizing: border-box; }
-.cake-display { font-size: 220px; /* Made the cake huge! */ position: relative; width: 90vw; max-width: 400px; height: 45vh; display: flex; align-items: center; justify-content: center; cursor: pointer; text-shadow: 0 10px 25px rgba(0,0,0,0.15); line-height: 1; }
-.cake-placed-topping { position: absolute; font-size: 32px; /* Small, realistic details */ filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15)); transform: translate(-50%, -50%); pointer-events: none; animation: popInTopping 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-@keyframes popInTopping { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
+.cake-display { font-size: 220px; position: relative; width: 90vw; max-width: 400px; height: 45vh; display: flex; align-items: center; justify-content: center; cursor: pointer; text-shadow: 0 10px 25px rgba(0,0,0,0.15); line-height: 1; }
+.cake-placed-topping { position: absolute; font-size: 32px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15)); transform: translate(-50%, -50%); pointer-events: none; }
 .topping-bar { display: flex; gap: 15px; background: rgba(255,255,255,0.95); padding: 12px 25px; border-radius: 50px; box-shadow: 0 8px 25px rgba(0,0,0,0.15); border: 2px solid rgba(255,255,255,0.5); z-index: 10; margin-bottom: 10px; }
 .topping-selector { font-size: 48px; cursor: pointer; transition: transform 0.15s; }
-.topping-selector:active { transform: scale(1.25); }
-.topping-selector.selected { transform: scale(1.3) translateY(-5px); filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2)); border-bottom: 4px solid #ff4081; }
+.topping-selector.selected { transform: scale(1.3) translateY(-5px); filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2)); }
 
 .diff-container { display: flex; width: 95vw; max-width: 500px; gap: 10px; justify-content: center; }
 .diff-panel { background: rgba(255,255,255,0.95); border: 4px solid #ff9800; border-radius: 20px; padding: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
 .diff-item { font-size: 35px; text-align: center; cursor: pointer; border-radius: 10px; background: #fff3e0; border: 2px solid #ffe0b2; padding: 5px; transition: transform 0.1s; }
-.diff-item:active { transform: scale(1.1); }
-.snake-game-area { width: 90vw; height: 90vw; max-width: 400px; max-height: 400px; background: rgba(255,255,255,0.8); border: 5px solid #4CAF50; border-radius: 15px; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr); }
-.snake-cell { display: flex; align-items: center; justify-content: center; font-size: 28px; }
+
 .snake-wrapper { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+.snake-game-area { width: 85vw; height: 85vw; max-width: 350px; max-height: 350px; background: rgba(255,255,255,0.8); border: 5px solid #4CAF50; border-radius: 15px; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr); }
+.snake-cell { display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .snake-controls { display: grid; grid-template-columns: 60px 60px 60px; gap: 8px; }
 .snake-btn { font-size: 30px; padding: 10px; border-radius: 15px; border: none; background: #2196F3; color: white; cursor: pointer; box-shadow: 0 4px #1565C0; display: flex; justify-content: center; align-items: center;}
 .snake-btn:active { transform: translateY(4px); box-shadow: 0 0 transparent; }
@@ -80,7 +77,12 @@ body { font-family: 'Nunito', sans-serif; background-color: #add8e6; display: fl
 .snake-left { grid-column: 1; grid-row: 2; }
 .snake-down { grid-column: 2; grid-row: 2; }
 .snake-right { grid-column: 3; grid-row: 2; }
+
 .spelling-input { font-size: 28px; padding: 12px; border: 4px solid #ff9800; border-radius: 15px; text-align: center; font-family: 'Nunito', sans-serif; font-weight: 900; width: 80%; max-width: 300px; outline: none; margin: 15px 0; color: #2c3e50;}
+.riddle-container { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 90vw; max-width: 380px; }
+.riddle-btn { font-family: 'Nunito', sans-serif; font-size: 20px; font-weight: 900; padding: 15px; color: white; border: none; border-radius: 15px; cursor: pointer; background-color: #2196F3; box-shadow: 0 5px #1565C0; width: 100%; text-align: left; padding-left: 20px; }
+.riddle-btn:active { transform: translateY(4px); box-shadow: 0 0 transparent; }
+
 #dino-popup { position: fixed; bottom: -250px; left: 10px; display: flex; align-items: flex-end; transition: bottom 0.6s ease; z-index: 99; pointer-events: none;}
 #dino-popup.show { bottom: 20px; }
 .dino-emoji { font-size: 95px; }

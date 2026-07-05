@@ -114,6 +114,8 @@ function updateStatsDisplay() {
         if (streak >= 5 && comboDisplay) {
             comboDisplay.innerText = `x${Math.min(3, 1 + Math.floor(streak / 5))}!`;
             comboDisplay.style.display = 'inline-block';
+        } else if (comboDisplay) { 
+            comboDisplay.style.display = 'none'; 
         }
     }
 }
@@ -147,15 +149,12 @@ let minigameTimer, activeLoopInterval, mgScore = 0, mgTime = 20, currentMiniGame
 let playedGamesHistory = []; 
 let isMinigameActive = false;
 let spellingHistory = [];
-let activeSelectedTopping = '🍓'; // Cake decoration default state
+let activeSelectedTopping = '🍓';
 
 function startMiniGame() {
     isMinigameActive = true;
-    const qDisplay = document.getElementById('question-display');
-    if (qDisplay) qDisplay.innerHTML = "..."; 
-    
-    const overlay = document.getElementById('minigame-overlay');
-    if (overlay) overlay.style.display = 'flex';
+    document.getElementById('question-display').innerHTML = "..."; 
+    document.getElementById('minigame-overlay').style.display = 'flex';
     
     mgScore = 0; mgTime = 20;
     document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`;
@@ -181,7 +180,7 @@ function startMiniGame() {
 function setupSelectedMiniGame() {
     const area = document.getElementById('minigame-area'); 
     if (!area) return;
-    area.innerHTML = ''; area.ontouchmove = area.onmousemove = null;
+    area.innerHTML = ''; area.ontouchmove = area.onmousemove = area.ontouchstart = area.ontouchend = null;
     
     if (currentMiniGameType === 'balloon') {
         document.getElementById('minigame-title').innerText = "🎈 BALLOON POP! 🎈";
@@ -189,12 +188,6 @@ function setupSelectedMiniGame() {
         document.getElementById('minigame-instruction').innerText = `Pop ONLY the: ${groceryTargetFood}`;
         activeLoopInterval = setInterval(spawnSlowBalloon, 900);
         
-    } else if (currentMiniGameType === 'spelling') {
-        document.getElementById('minigame-title').innerText = "🐝 RAPID SPELLING BEE! 🐝";
-        document.getElementById('minigame-instruction').innerText = "Spell as many words as you can!";
-        triggerMascotSpeak("Spell the word to win a Diamond!");
-        generateSpellingBee(); 
-
     } else if (currentMiniGameType === 'scratch') {
         document.getElementById('minigame-title').innerText = "🎨 MAGIC SCRATCH-OFF! 🎨";
         document.getElementById('minigame-instruction').innerText = "Rub your finger to reveal the hidden picture!";
@@ -211,60 +204,27 @@ function setupSelectedMiniGame() {
         container.appendChild(grid); area.appendChild(container);
         
     } else if (currentMiniGameType === 'cake') {
-        // PRO MODE PROMPT: PROPER PROPORTIONS FOR THE CAKE BAKE ROOM
         document.getElementById('minigame-title').innerText = "🎂 DECORATE THE CAKE! 🎂";
-        document.getElementById('minigame-instruction').innerText = "Pick a topping, then tap anywhere on the huge cake!";
-        triggerMascotSpeak("Let's decorate a giant cake!");
-
+        document.getElementById('minigame-instruction').innerText = "Tap a topping item, then decorate the giant cake!";
         const wrapper = document.createElement('div'); wrapper.className = 'cake-station';
-        
-        // Massive core canvas frame
         const cake = document.createElement('div'); cake.className = 'cake-display'; cake.innerText = '🎂';
         wrapper.appendChild(cake);
-
         const toppings = ['🍓', '🍫', '🍒', '🕯️', '🍪'];
         const bar = document.createElement('div'); bar.className = 'topping-bar';
-        activeSelectedTopping = '🍓'; // Reset active state default
-
+        activeSelectedTopping = '🍓';
         toppings.forEach((top, idx) => {
-            const btn = document.createElement('div'); 
-            btn.className = 'topping-selector' + (idx === 0 ? ' selected' : ''); 
-            btn.innerText = top;
-            
+            const btn = document.createElement('div'); btn.className = 'topping-selector' + (idx === 0 ? ' selected' : ''); btn.innerText = top;
             btn.onclick = btn.ontouchstart = function(e) {
-                e.preventDefault();
-                document.querySelectorAll('.topping-selector').forEach(b => b.classList.remove('selected'));
-                btn.classList.add('selected');
-                activeSelectedTopping = top;
-                playTone(600, 750, 'sine', 0.05);
-            };
-            bar.appendChild(btn);
+                e.preventDefault(); document.querySelectorAll('.topping-selector').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected'); activeSelectedTopping = top; playTone(600, 750, 'sine', 0.05);
+            }; bar.appendChild(btn);
         });
-        wrapper.appendChild(bar); 
-        area.appendChild(wrapper);
-
-        // Core Touch Listener: Places precise tiny details exactly on her touch coordinate
+        wrapper.appendChild(bar); area.appendChild(wrapper);
         cake.onclick = cake.ontouchstart = function(e) {
-            e.preventDefault();
-            mgScore += 20; score += 1;
-            document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay();
-            playTone(900, 1200, 'sine', 0.06);
-
-            // Get target dimensions of click point relative to cake border bounding boxes
-            const rect = cake.getBoundingClientRect();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            
-            const localX = clientX - rect.left;
-            const localY = clientY - rect.top;
-
-            const toppingElement = document.createElement('span');
-            toppingElement.className = 'cake-placed-topping';
-            toppingElement.innerText = activeSelectedTopping;
-            toppingElement.style.left = `${localX}px`;
-            toppingElement.style.top = `${localY}px`;
-            
-            cake.appendChild(toppingElement);
+            e.preventDefault(); mgScore += 20; score += 1; document.getElementById('minigame-score').innerText = `🎯 ${mgScore}`; updateStatsDisplay(); playTone(900, 1200, 'sine', 0.06);
+            const rect = cake.getBoundingClientRect(); const clientX = e.touches ? e.touches[0].clientX : e.clientX; const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const toppingElement = document.createElement('span'); toppingElement.className = 'cake-placed-topping'; toppingElement.innerText = activeSelectedTopping;
+            toppingElement.style.left = `${clientX - rect.left}px`; toppingElement.style.top = `${clientY - rect.top}px`; cake.appendChild(toppingElement);
         };
 
     } else if (currentMiniGameType === 'differences') {
@@ -274,20 +234,25 @@ function setupSelectedMiniGame() {
         
     } else if (currentMiniGameType === 'snake') {
         document.getElementById('minigame-title').innerText = "🐍 SNAKE RUN! 🐍";
-        document.getElementById('minigame-instruction').innerText = "Swipe anywhere or use buttons to guide your buddy!";
+        document.getElementById('minigame-instruction').innerText = "Swipe anywhere or use buttons to move!";
         initSnakeGame(area);
+
+    } else if (currentMiniGameType === 'spelling') {
+        document.getElementById('minigame-title').innerText = "🐝 RAPID SPELLING BEE! 🐝";
+        document.getElementById('minigame-instruction').innerText = "Spell as many words as you can!";
+        generateSpellingBee();
 
     } else if (currentMiniGameType === 'riddle') {
         document.getElementById('minigame-title').innerText = "🤔 FUNNY RIDDLES! 🤔";
-        document.getElementById('minigame-instruction').innerText = "Solve the riddles to win diamonds!";
-        generateRiddle(); 
+        document.getElementById('minigame-instruction').innerText = "Solve the riddle to win diamonds!";
+        generateRiddle();
     }
 }
 
 function generateSpellingBee() {
     if (!isMinigameActive) return;
     const area = document.getElementById('minigame-area'); area.innerHTML = '';
-    const dictionary = [{ word: "apple", emoji: "🍎" }, { word: "dog", emoji: "🐶" }, { word: "cat", emoji: "🐱" }, { word: "sun", emoji: "☀️" }, { word: "star", emoji: "⭐" }, { word: "tree", emoji: "🌳" }, { word: "fish", emoji: "🐟" }, { word: "book", emoji: "📘" }, { word: "cake", emoji: "🎂" }, { word: "frog", emoji: "🐸" }, { word: "ball", emoji: "⚽" }, { word: "milk", emoji: "🥛" }];
+    const dictionary = [{ word: "apple", emoji: "🍎" }, { word: "dog", emoji: "🐶" }, { word: "cat", emoji: "🐱" }, { word: "sun", emoji: "☀️" }, { word: "star", emoji: "⭐" }, { word: "tree", emoji: "🌳" }, { word: "fish", emoji: "🐟" }, { word: "book", emoji: "📘" }];
     let filteredPool = dictionary.filter(item => !spellingHistory.includes(item.word));
     if (filteredPool.length === 0) { spellingHistory = []; filteredPool = dictionary; }
     const target = filteredPool[Math.floor(Math.random() * filteredPool.length)];
@@ -301,7 +266,6 @@ function generateSpellingBee() {
         if (inputField.value.trim().toLowerCase() === target.word) {
             diamonds += 1; mgScore += 50; score += 5; updateStatsDisplay(); playTone(900, 1300, 'sine', 0.2);
             if (typeof confetti !== 'undefined') confetti({ particleCount: 50, spread: 40, origin: { y: 0.6 } });
-            inputField.disabled = true; checkBtn.disabled = true; checkBtn.style.backgroundColor = '#4CAF50';
             setTimeout(generateSpellingBee, 1000); 
         } else { playTone(200, 150, 'sawtooth', 0.3); inputField.value = ''; }
     }; container.appendChild(checkBtn); area.appendChild(container);
@@ -314,16 +278,14 @@ function generateRiddle() {
         { q: "What has to be broken before you can use it?", a: "An egg 🥚", bad: ["A window 🪟", "A glass 🥛"] },
         { q: "I’m tall when young, short when old. What am I?", a: "A candle 🕯️", bad: ["A tree 🌳", "A person 🧍"] },
         { q: "What has hands but cannot clap?", a: "A clock 🕰️", bad: ["A robot 🤖", "A doll 🎎"] },
-        { q: "What has a head and a tail but no body?", a: "A coin 🪙", bad: ["A snake 🐍", "A worm 🪱"] },
-        { q: "What is full of holes but still holds water?", a: "A sponge 🧽", bad: ["A bucket 🪣", "A bowl 🥣"] },
-        { q: "What goes up but never comes down?", a: "Your age 🎂", bad: ["A balloon 🎈", "An airplane ✈️"] }
+        { q: "What has a head and a tail but no body?", a: "A coin 🪙", bad: ["A snake 🐍", "A worm 🪱"] }
     ];
     const riddle = riddles[Math.floor(Math.random() * riddles.length)];
-    const container = document.createElement('div'); container.style.display = 'flex'; container.style.flexDirection = 'column'; container.style.alignItems = 'center'; container.style.gap = '15px';
+    const container = document.createElement('div'); container.style.display = 'flex'; container.style.flexDirection = 'column'; container.style.alignItems = 'center'; container.style.gap = '12px';
     const qText = document.createElement('div'); qText.style.fontSize = '24px'; qText.style.fontWeight = '900'; qText.style.color = '#2c3e50'; qText.style.textAlign = 'center'; qText.innerText = riddle.q; container.appendChild(qText);
     const options = [riddle.a, ...riddle.bad].sort(() => Math.random() - 0.5);
     options.forEach(opt => {
-        const btn = document.createElement('button'); btn.className = 'option-btn'; btn.style.fontSize = '20px'; btn.innerText = opt; btn.style.width = '90%'; btn.style.maxWidth = '300px';
+        const btn = document.createElement('button'); btn.className = 'riddle-btn'; btn.innerText = opt;
         btn.onclick = function() {
             if(opt === riddle.a) {
                 mgScore += 50; diamonds += 1; score += 5; updateStatsDisplay(); playTone(900, 1300, 'sine', 0.12);
@@ -358,6 +320,7 @@ function generateSplitDifferencePuzzle() {
     } container.appendChild(leftPanel); container.appendChild(rightPanel); area.appendChild(container);
 }
 
+let groceryTargetFood = ''; 
 function spawnSlowBalloon() {
     if (!isMinigameActive) return;
     const area = document.getElementById('minigame-area'); if(!area) return;
@@ -379,12 +342,7 @@ function initSnakeGame(area) {
     const wrapper = document.createElement('div'); wrapper.className = 'snake-wrapper';
     const grid = document.createElement('div'); grid.className = 'snake-game-area'; wrapper.appendChild(grid);
     const controls = document.createElement('div'); controls.className = 'snake-controls';
-    controls.innerHTML = `
-        <button class="snake-btn snake-up" onclick="if(snakeDir.y===0) snakeDir={x:0, y:-1}">⬆️</button>
-        <button class="snake-btn snake-left" onclick="if(snakeDir.x===0) snakeDir={x:-1, y:0}">⬅️</button>
-        <button class="snake-btn snake-down" onclick="if(snakeDir.y===0) snakeDir={x:0, y:1}">⬇️</button>
-        <button class="snake-btn snake-right" onclick="if(snakeDir.x===0) snakeDir={x:1, y:0}">➡️</button>
-    `;
+    controls.innerHTML = `<button class="snake-btn snake-up" onclick="if(snakeDir.y===0) snakeDir={x:0, y:-1}">⬆️</button><button class="snake-btn snake-left" onclick="if(snakeDir.x===0) snakeDir={x:-1, y:0}">⬅️</button><button class="snake-btn snake-down" onclick="if(snakeDir.y===0) snakeDir={x:0, y:1}">⬇️</button><button class="snake-btn snake-right" onclick="if(snakeDir.x===0) snakeDir={x:1, y:0}">➡️</button>`;
     wrapper.appendChild(controls); area.appendChild(wrapper);
 
     let startX = 0, startY = 0;
