@@ -500,3 +500,26 @@ function checkAnswer(selectedAns) {
         }
     } catch (e) { console.error("Game engine error: ", e); isWaiting = false; }
 }
+// NATIVE APP PROMPT CONTROLLER
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); // Prevent older Android bar models from blocking the page
+    deferredPrompt = e;
+    const installBtn = document.getElementById('pwa-install-btn');
+    if (installBtn) {
+        installBtn.style.display = 'block'; // Make the button visible if the device supports it
+        installBtn.onclick = async () => {
+            installBtn.style.display = 'none';
+            deferredPrompt.prompt(); // Trigger the native download confirmation modal box
+            const { outcome } = await deferredPrompt.userChoice;
+            console.log(`User choice result: ${outcome}`);
+            deferredPrompt = null;
+        };
+    }
+});
+
+window.addEventListener('appinstalled', () => {
+    console.log('App successfully saved to desktop shortcut drawer!');
+    const installBtn = document.getElementById('pwa-install-btn');
+    if (installBtn) installBtn.style.display = 'none';
+});
